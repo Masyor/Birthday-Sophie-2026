@@ -1,0 +1,2524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Operation: Birthday Cake (Derpy Edition)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #ffe8d1;
+      font-family: 'Fredoka', system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #game-shell {
+      position: relative;
+      width: min(100vw, 460px);
+      height: min(100dvh, 880px);
+      background: #fff9f0;
+      border: 6px solid #4a3525;
+      border-radius: 30px;
+      box-shadow: 0 12px 0 #c7a98c, 0 20px 36px rgba(74, 53, 37, 0.22);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 480px) {
+      #game-shell {
+        width: 100vw;
+        height: 100dvh;
+        border-radius: 0;
+        border-width: 0;
+        box-shadow: none;
+      }
+    }
+
+    .bouncy-btn {
+      border: 4px solid #4a3525;
+      border-radius: 20px;
+      box-shadow: 0 5px 0 #4a3525;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .bouncy-btn:active, .bouncy-btn.pressed {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #4a3525;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Top Storybook HUD -->
+    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-[#fff2db] border-b-[5px] border-[#4a3525] z-10">
+      <div class="flex items-center gap-2">
+        <span id="stage-badge" class="bg-[#ffd166] border-[3px] border-[#4a3525] rounded-full px-3 py-1 text-xs font-bold text-[#4a3525] whitespace-nowrap">
+          TITLE
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 flex-1 min-w-[120px] max-w-[170px]">
+        <span id="meter-label" class="text-[11px] font-bold text-[#4a3525] whitespace-nowrap">NOISE</span>
+        <div class="flex-1 h-4 bg-[#e9dac6] border-[3px] border-[#4a3525] rounded-full overflow-hidden">
+          <div id="meter-fill" class="h-full w-0 bg-[#6bcb77] transition-all duration-100 rounded-full"></div>
+        </div>
+      </div>
+
+      <div id="secondary-wrap" class="flex items-center gap-2 flex-1 min-w-[110px] max-w-[160px] hidden">
+        <span id="secondary-label" class="text-[11px] font-bold text-[#4a3525] whitespace-nowrap">CAKE</span>
+        <div class="flex-1 h-4 bg-[#e9dac6] border-[3px] border-[#4a3525] rounded-full overflow-hidden">
+          <div id="secondary-fill" class="h-full w-0 bg-[#ff9ebb] transition-all duration-100 rounded-full"></div>
+        </div>
+      </div>
+
+      <button id="sound-btn" class="bouncy-btn bg-[#8be9fd] px-2.5 py-1 text-xs font-bold text-[#4a3525]" type="button">
+        🔊 ON
+      </button>
+    </div>
+
+    <!-- Canvas Play Area -->
+    <div id="canvas-wrap" class="relative flex-1 w-full overflow-hidden">
+      <!-- Clear Instruction Banner -->
+      <div id="banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-[#fffdf7]/95 border-[3px] border-[#4a3525] rounded-full px-4 py-1 text-xs sm:text-sm font-bold text-[#4a3525] shadow-[0_3px_0_#4a3525] pointer-events-none z-10 whitespace-nowrap max-w-[94%] truncate">
+        Ready for cake!
+      </div>
+
+      <canvas id="game"></canvas>
+
+      <!-- Briefing / Title / Ending Overlay -->
+      <div id="overlay" class="absolute inset-0 bg-[#4a3525]/45 backdrop-blur-[2px] flex items-center justify-center p-4 z-20">
+        <div id="card" class="bg-[#fffdf7] border-[5px] border-[#4a3525] rounded-[28px] shadow-[0_10px_0_#4a3525] max-w-sm w-full p-6 text-center">
+          <div class="text-5xl mb-2">🐶🎂</div>
+          <h1 class="text-3xl font-bold text-[#4a3525] mb-2 leading-tight">
+            Operation:<br>Birthday Cake!
+          </h1>
+          <p class="text-sm sm:text-base text-[#6b4f3a] mb-5 leading-snug">
+            You are a goofy, wiggly <strong>Boxer dog</strong>.<br>
+            Your owner baked a giant birthday cake.<br>
+            Sneak to the kitchen and eat it all!
+          </p>
+          <button id="start-btn" class="bouncy-btn bg-[#ff6b8b] text-white text-xl font-bold px-8 py-3.5 w-full" type="button">
+            PLAY! 🐾
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Big Kid-Friendly Controls -->
+    <div id="controls" class="flex items-center justify-center gap-3 px-4 py-4 bg-[#fff2db] border-t-[5px] border-[#4a3525] min-h-[92px] z-10">
+      <span class="text-[#8a6d59] font-bold text-sm">Tap a button to start!</span>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Synthesized Cartoon Sound Effects ----------
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    let sfxOn = true;
+
+    function tone(freq, type = 'sine', dur = 0.12, slideTo = null, vol = 0.12) {
+      if (!sfxOn) return;
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    }
+
+    const sfx = {
+      boop: () => tone(380, 'sine', 0.08, 520, 0.09),
+      squeak: () => tone(940, 'sine', 0.14, 1480, 0.14),
+      crinkle: () => tone(440, 'triangle', 0.1, 220, 0.1),
+      slurp: () => tone(320, 'sine', 0.11, 760, 0.11),
+      sniff: () => {
+        tone(340, 'triangle', 0.07, 480, 0.1);
+        setTimeout(() => tone(420, 'triangle', 0.08, 620, 0.11), 90);
+        setTimeout(() => tone(620, 'sine', 0.16, 880, 0.12), 200);
+      },
+      snore: () => tone(120, 'sine', 0.25, 95, 0.04),
+      bike: () => {
+        tone(95, 'sawtooth', 0.16, 140, 0.13);
+        setTimeout(() => tone(135, 'sawtooth', 0.22, 72, 0.16), 110);
+      },
+      slam: () => tone(130, 'sawtooth', 0.28, 46, 0.18),
+      splat: () => {
+        tone(180, 'sawtooth', 0.18, 55, 0.18);
+        setTimeout(() => tone(90, 'triangle', 0.14, 40, 0.15), 60);
+      },
+      chomp: (p) => tone(210 + p * 260, 'triangle', 0.07, 110, 0.11),
+      win: () => {
+        tone(523, 'triangle', 0.12, null, 0.12);
+        setTimeout(() => tone(659, 'triangle', 0.12, null, 0.12), 110);
+        setTimeout(() => tone(784, 'triangle', 0.26, null, 0.14), 220);
+      },
+      songTimeouts: [],
+      stopSong() {
+        this.songTimeouts.forEach((id) => clearTimeout(id));
+        this.songTimeouts = [];
+      },
+      happyBirthday() {
+        this.stopSong();
+        if (!sfxOn) return;
+        // [freqHz, durationBeats] in C major, tempo ~128 BPM
+        const beat = 0.42;
+        const notes = [
+          // Happy birthday to you
+          [392.00, 0.72], [392.00, 0.28], [440.00, 1.0], [392.00, 1.0], [523.25, 1.0], [493.88, 1.8],
+          // Happy birthday to you
+          [392.00, 0.72], [392.00, 0.28], [440.00, 1.0], [392.00, 1.0], [587.33, 1.0], [523.25, 1.8],
+          // Happy birthday dear Boxer
+          [392.00, 0.72], [392.00, 0.28], [783.99, 1.0], [659.25, 1.0], [523.25, 1.0], [493.88, 1.0], [440.00, 1.6],
+          // Happy birthday to you!
+          [698.46, 0.72], [698.46, 0.28], [659.25, 1.0], [523.25, 1.0], [587.33, 1.0], [523.25, 2.2]
+        ];
+        // Simple warm bass/chord roots on key phrase landings
+        const chords = [
+          [4, 261.63], [5, 196.00], [10, 196.00], [11, 261.63],
+          [14, 261.63], [16, 174.61], [21, 261.63], [22, 196.00], [23, 261.63]
+        ];
+        let elapsed = 0.08;
+        notes.forEach(([freq, durBeats], idx) => {
+          const delayMs = elapsed * 1000;
+          const durSec = durBeats * beat;
+          const chord = chords.find((c) => c[0] === idx);
+          const id = setTimeout(() => {
+            tone(freq, 'triangle', durSec * 0.92, null, 0.14);
+            tone(freq * 2, 'sine', durSec * 0.55, null, 0.04);
+            if (chord) tone(chord[1], 'sine', durSec * 1.1, null, 0.07);
+          }, delayMs);
+          this.songTimeouts.push(id);
+          elapsed += durSec;
+        });
+      }
+    };
+
+    // ---------- Procedural Background Music ----------
+    const music = {
+      timer: 0,
+      step: 0,
+      stage1Notes: [261.6, 329.6, 392.0, 523.3, 392.0, 329.6, 293.7, 349.2, 440.0, 392.0, 349.2, 293.7],
+      stage2Notes: [220.0, 0, 261.6, 0, 233.1, 0, 220.0, 0, 196.0, 0, 220.0, 246.9],
+      update(dt, phase) {
+        if (!sfxOn) return;
+        if (phase === 'stage1') {
+          this.timer -= dt;
+          if (this.timer <= 0) {
+            const note = this.stage1Notes[this.step % this.stage1Notes.length];
+            tone(note, 'triangle', 0.11, null, 0.045);
+            if (this.step % 2 === 0) tone(note * 0.5, 'square', 0.08, null, 0.025);
+            this.step++;
+            this.timer = 0.16;
+          }
+        } else if (phase === 'stage2') {
+          this.timer -= dt;
+          if (this.timer <= 0) {
+            const note = this.stage2Notes[this.step % this.stage2Notes.length];
+            if (note > 0) tone(note, 'sine', 0.14, null, 0.05);
+            this.step++;
+            this.timer = 0.28;
+          }
+        } else {
+          this.step = 0;
+          this.timer = 0;
+        }
+      }
+    };
+
+    // ---------- Setup & State ----------
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const overlayEl = document.getElementById('overlay');
+    const cardEl = document.getElementById('card');
+    const controlsEl = document.getElementById('controls');
+    const bannerEl = document.getElementById('banner');
+    const stageBadge = document.getElementById('stage-badge');
+    const meterLabel = document.getElementById('meter-label');
+    const meterFill = document.getElementById('meter-fill');
+    const secondaryWrap = document.getElementById('secondary-wrap');
+    const secondaryLabel = document.getElementById('secondary-label');
+    const secondaryFill = document.getElementById('secondary-fill');
+
+    let W = 460, H = 640;
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = rect.width;
+      H = rect.height;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    document.getElementById('sound-btn').addEventListener('click', () => {
+      sfxOn = !sfxOn;
+      if (!sfxOn) sfx.stopSong();
+      document.getElementById('sound-btn').textContent = sfxOn ? '🔊 ON' : '🔇 OFF';
+    });
+
+    const state = {
+      phase: 'title', // title | intro | stage1 | scold1 | stage2 | stage3 | ending
+      t: 0,
+      shake: 0,
+      particles: [],
+      popups: [],
+      totalNoise: 0,
+      // Intro cinematic
+      introTimer: 0,
+      introAwokePlayed: false,
+      introSnoreTimer: 0,
+      // Stage 1: Pure 3-lane dodging (NO jumping/sliding)
+      lane: 1,
+      laneX: 1,
+      dist: 0,
+      goalDist: 280,
+      noise: 0,
+      obstacles: [],
+      spawnTimer: 0.7,
+      // Stage 2: Counter Stretch (Real paw dragging the cake!)
+      holdingStretch: false,
+      stretch: 0, // 0..1
+      cakePull: 0, // 0..100
+      clothNodes: [],
+      cakeFalling: false,
+      cakeFallX: 0,
+      cakeFallY: 0,
+      cakeFallVx: 0,
+      cakeFallVy: 0,
+      cakeAngle: 0,
+      cakeSplatted: false,
+      splatTimer: 0,
+      drool: 0, // 0..100 (purely aesthetic)
+      droolDropTimer: 0,
+      suspicion: 0, // 0..100
+      humanState: 'away', // away | warn | looking
+      humanTimer: 2.3,
+      warnGraceTimer: 0,
+      bustedTimer: 0,
+      scoldRetryStage: 'stage1',
+      // Stage 3: Nom-Nom Finale (No owner, pure frantic munching!)
+      cakeEaten: 0,
+      mashCount: 0,
+      endingType: 'angel'
+    };
+
+    // Lightweight verlet/chain cloth helper so the tablecloth physically stretches,
+    // drapes over the counter lip, and drags the cake off the edge in Stage 2.
+    function initClothChain(pullPct = 0) {
+      const tableLeftX = W * 0.44;
+      const tableTopY = H * 0.62;
+      const pullShift = (pullPct / 100) * (W * 0.34);
+      const count = 18;
+      const spacing = (W * 0.66) / (count - 1);
+      state.clothNodes = [];
+      for (let i = 0; i < count; i++) {
+        // Start with the front corner draped over the left edge of the table
+        const rawX = tableLeftX + (i - 2) * spacing - pullShift;
+        const clampedX = Math.max(W * 0.28, rawX);
+        const overhang = rawX < tableLeftX ? (tableLeftX - rawX) * 0.92 : 0;
+        state.clothNodes.push({
+          x: clampedX,
+          y: tableTopY + overhang,
+          oldX: clampedX,
+          oldY: tableTopY + overhang
+        });
+      }
+    }
+
+    function stepClothChain(dt, pullPct, isFalling) {
+      if (!state.clothNodes.length) initClothChain(pullPct);
+      const tableLeftX = W * 0.44;
+      const tableTopY = H * 0.62;
+      const pullShift = (pullPct / 100) * (W * 0.34);
+      const nodes = state.clothNodes;
+      const count = nodes.length;
+      const spacing = (W * 0.66) / (count - 1);
+
+      // Anchor the far-right edge of the tablecloth on the table
+      const anchor = nodes[count - 1];
+      anchor.x = Math.max(tableLeftX + 50, W * 1.08 - pullShift * 0.3);
+      anchor.y = tableTopY;
+
+      // Paw grip pulls the draped leading edge toward the Boxer
+      const lead = nodes[0];
+      const targetLeadX = tableLeftX - 18 - pullShift * 0.42;
+      const pawPullForce = state.holdingStretch ? 16 : 5;
+      lead.x += (targetLeadX - lead.x) * Math.min(1, dt * pawPullForce);
+      const edgeDrop = Math.max(0, tableLeftX - lead.x) * 0.68 + 46;
+      lead.y = Math.min(H * 0.88, tableTopY + edgeDrop + (isFalling ? 28 : 0));
+
+      // Integrate interior cloth nodes with gravity & paw ripple
+      for (let i = 1; i < count - 1; i++) {
+        const n = nodes[i];
+        const vx = (n.x - n.oldX) * 0.85;
+        const vy = (n.y - n.oldY) * 0.85;
+        n.oldX = n.x;
+        n.oldY = n.y;
+        const ripple = state.holdingStretch ? Math.sin(state.t * 24 - i * 0.7) * 1.6 : 0;
+        n.x += vx;
+        n.y += vy + (n.x < tableLeftX - 4 ? 340 * dt : 0) + ripple * dt * 28;
+      }
+
+      // Distance constraints + table surface collision
+      for (let iter = 0; iter < 6; iter++) {
+        for (let i = 0; i < count - 1; i++) {
+          const a = nodes[i];
+          const b = nodes[i + 1];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy) || 0.001;
+          const diff = (dist - spacing) / dist;
+          if (i === 0) {
+            b.x -= dx * diff;
+            b.y -= dy * diff;
+          } else if (i === count - 2) {
+            a.x += dx * diff;
+            a.y += dy * diff;
+          } else {
+            a.x += dx * diff * 0.5;
+            a.y += dy * diff * 0.5;
+            b.x -= dx * diff * 0.5;
+            b.y -= dy * diff * 0.5;
+          }
+        }
+        for (let i = 0; i < count; i++) {
+          const n = nodes[i];
+          if (n.x >= tableLeftX - 4 && n.y > tableTopY) {
+            if (n.oldY <= tableTopY + 20) {
+              n.y = tableTopY;
+            } else {
+              n.x = tableLeftX - 4;
+            }
+          }
+        }
+      }
+    }
+
+    function addPopup(text, x, y, color = '#ff6b8b') {
+      state.popups.push({ text, x, y, color, life: 0.9 });
+    }
+
+    function addBurst(x, y, count = 8, colors = ['#ff9ebb', '#fff3b0', '#ffd166', '#ffffff']) {
+      for (let i = 0; i < count; i++) {
+        state.particles.push({
+          x, y,
+          vx: (Math.random() - 0.5) * 240,
+          vy: -Math.random() * 200 - 50,
+          r: 4 + Math.random() * 6,
+          color: colors[i % colors.length],
+          life: 0.7 + Math.random() * 0.4
+        });
+      }
+    }
+
+    function setControls(buttons) {
+      controlsEl.innerHTML = '';
+      buttons.forEach((b) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = `bouncy-btn font-bold text-[#4a3525] ${b.cls || 'bg-[#ffd166] px-6 py-3 text-lg'}`;
+        el.innerHTML = b.label;
+        if (b.onDown) {
+          el.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            el.classList.add('pressed');
+            b.onDown();
+          });
+          const up = () => {
+            el.classList.remove('pressed');
+            b.onUp && b.onUp();
+          };
+          el.addEventListener('pointerup', up);
+          el.addEventListener('pointerleave', up);
+          el.addEventListener('pointercancel', up);
+        } else if (b.onClick) {
+          el.addEventListener('click', b.onClick);
+        }
+        controlsEl.appendChild(el);
+      });
+    }
+
+    function showBriefing(emoji, title, htmlText, btnText, onStart) {
+      overlayEl.classList.remove('hidden');
+      bannerEl.classList.add('hidden');
+      cardEl.innerHTML = `
+        <div class="text-5xl mb-2">${emoji}</div>
+        <h2 class="text-2xl sm:text-3xl font-bold text-[#4a3525] mb-2 leading-tight">${title}</h2>
+        <p class="text-sm sm:text-base text-[#6b4f3a] mb-5 leading-snug">${htmlText}</p>
+        <button id="brief-btn" class="bouncy-btn bg-[#ff6b8b] text-white text-lg font-bold px-8 py-3 w-full" type="button">${btnText}</button>
+      `;
+      document.getElementById('brief-btn').addEventListener('click', () => {
+        overlayEl.classList.add('hidden');
+        onStart();
+      });
+    }
+
+    // ---------- Stage Transitions ----------
+    function startIntro() {
+      overlayEl.classList.add('hidden');
+      state.phase = 'intro';
+      state.introTimer = 0;
+      state.introAwokePlayed = false;
+      state.introSnoreTimer = 0.25;
+      state.popups = [];
+      state.particles = [];
+      stageBadge.textContent = 'INTRO';
+      meterLabel.textContent = 'NOISE';
+      meterFill.style.width = '0%';
+      secondaryWrap.classList.add('hidden');
+      bannerEl.classList.remove('hidden');
+      bannerEl.textContent = 'Zzz... dreaming of snacks...';
+      setControls([
+        { label: 'SKIP ➡', cls: 'bg-[#ffd166] px-6 py-3 text-base', onClick: openStage1Briefing }
+      ]);
+    }
+
+    function openStage1Briefing() {
+      state.phase = 'briefing';
+      state.totalNoise = 0;
+      stageBadge.textContent = 'STAGE 1';
+      setControls([]);
+      showBriefing(
+        '',
+        'Stage 1',
+        'Run to the kitchen!<br>Tap <strong>LEFT</strong> or <strong>RIGHT</strong> to make sure you do not crash into the noisy stuff!',
+        "LET'S GO! 🐾",
+        startStage1
+      );
+    }
+
+    function startStage1() {
+      state.phase = 'stage1';
+      state.lane = 1;
+      state.laneX = 1;
+      state.dist = 0;
+      state.noise = 0;
+      state.obstacles = [];
+      state.spawnTimer = 0.65;
+      stageBadge.textContent = 'STAGE 1: HALLWAY';
+      meterLabel.textContent = 'NOISE';
+      meterFill.style.width = '0%';
+      meterFill.style.backgroundColor = '#6bcb77';
+      secondaryWrap.classList.remove('hidden');
+      secondaryLabel.textContent = 'KITCHEN';
+      bannerEl.classList.remove('hidden');
+      bannerEl.textContent = 'Sneak into the kitchen!';
+
+      setControls([
+        { label: '⬅ LEFT', cls: 'bg-[#ffd166] px-5 py-4 text-lg flex-1', onClick: () => moveLane(-1) },
+        { label: 'RIGHT ➡', cls: 'bg-[#ffd166] px-5 py-4 text-lg flex-1', onClick: () => moveLane(1) }
+      ]);
+    }
+
+    function returnToTitle() {
+      sfx.stopSong();
+      state.phase = 'title';
+      state.totalNoise = 0;
+      state.noise = 0;
+      state.suspicion = 0;
+      state.cakePull = 0;
+      state.cakeEaten = 0;
+      state.obstacles = [];
+      state.particles = [];
+      state.popups = [];
+      state.holdingStretch = false;
+      state.endingType = 'angel';
+      stageBadge.textContent = 'TITLE';
+      meterLabel.textContent = 'NOISE';
+      meterFill.style.width = '0%';
+      meterFill.style.backgroundColor = '#6bcb77';
+      secondaryWrap.classList.add('hidden');
+      bannerEl.classList.add('hidden');
+      overlayEl.classList.remove('hidden');
+      cardEl.innerHTML = `
+        <div class="text-5xl mb-2">🐶🎂</div>
+        <h1 class="text-3xl font-bold text-[#4a3525] mb-2 leading-tight">
+          Operation:<br>NOM!
+        </h1>
+        <p class="text-sm sm:text-base text-[#6b4f3a] mb-5 leading-snug">
+          You are a goofy <strong>Boxer dog</strong>.<br>
+          Your owner baked a giant birthday cake.<br>
+          Sneak to the kitchen and eat it!
+        </p>
+        <button id="start-btn" class="bouncy-btn bg-[#ff6b8b] text-white text-xl font-bold px-8 py-3.5 w-full" type="button">
+          PLAY! 🐾
+        </button>
+      `;
+      document.getElementById('start-btn').addEventListener('click', startIntro);
+      controlsEl.innerHTML = '<span class="text-[#8a6d59] font-bold text-sm">Tap a button to start!</span>';
+    }
+
+    function startStage1Scold(retryStage = 'stage1') {
+      state.phase = 'scold1';
+      state.scoldRetryStage = retryStage;
+      state.obstacles = [];
+      state.popups = [];
+      state.shake = 10;
+      stageBadge.textContent = 'BUSTED!';
+      bannerEl.classList.remove('hidden');
+      bannerEl.textContent = 'Uh oh! Back to the start!';
+      setControls([
+        {
+          label: 'BACK TO BED 🛏️',
+          cls: 'bg-[#ff6b8b] text-white px-6 py-4 text-lg w-full',
+          onClick: returnToTitle
+        }
+      ]);
+    }
+
+    function openStage2Briefing() {
+      state.phase = 'briefing';
+      showBriefing(
+        '',
+        'Stage 2',
+        '<strong>HOLD</strong> the button to paw at the tablecloth and get the cake.<br><strong>LET GO</strong> if your owner gets suspicious!',
+        'SNATCH IT! 🎂',
+        startStage2
+      );
+    }
+
+    function startStage2() {
+      state.phase = 'stage2';
+      state.holdingStretch = false;
+      state.stretch = 0;
+      state.cakePull = 0;
+      state.cakeFalling = false;
+      state.cakeFallX = 0;
+      state.cakeFallY = 0;
+      state.cakeFallVx = 0;
+      state.cakeFallVy = 0;
+      state.cakeAngle = 0;
+      state.cakeSplatted = false;
+      state.splatTimer = 0;
+      state.drool = 0;
+      state.droolDropTimer = 0.6;
+      state.suspicion = 0;
+      state.humanState = 'away';
+      state.humanTimer = 2.0;
+      state.warnGraceTimer = 0;
+      state.bustedTimer = 0;
+      initClothChain(0);
+      stageBadge.textContent = 'STAGE 2';
+      meterLabel.textContent = 'SUSPICION';
+      meterFill.style.width = '0%';
+      meterFill.style.backgroundColor = '#ffd166';
+      secondaryWrap.classList.remove('hidden');
+      secondaryLabel.textContent = 'CAKE';
+      bannerEl.classList.remove('hidden');
+      bannerEl.textContent = 'HOLD TO PULL · DROP ON "?" (NO "!"!)';
+
+      setControls([
+        {
+          label: 'HOLD TO USE PAW',
+          cls: 'bg-[#ff6b8b] text-white px-6 py-4 text-lg w-full',
+          onDown: () => { state.holdingStretch = true; },
+          onUp: () => { state.holdingStretch = false; }
+        }
+      ]);
+    }
+
+    function openStage3Briefing() {
+      state.phase = 'briefing';
+      showBriefing(
+        '',
+        'Stage 3',
+        'The cake fell to the floor!<br>Quick! <strong>EAT IT</strong> as fast as you can!',
+        'NOM NOM NOM!!',
+        startStage3
+      );
+    }
+
+    function startStage3() {
+      state.phase = 'stage3';
+      state.cakeEaten = 0;
+      state.mashCount = 0;
+      stageBadge.textContent = 'STAGE 3';
+      meterLabel.textContent = 'CAKE GONE';
+      secondaryWrap.classList.add('hidden');
+      bannerEl.classList.remove('hidden');
+      bannerEl.textContent = 'QUICK, BEFORE YOUR OWNER FINDS OUT!!';
+
+      setControls([
+        {
+          label: 'EAT!!',
+          cls: 'bg-[#ff6b8b] text-white px-8 py-4 text-xl w-full',
+          onDown: doMash
+        }
+      ]);
+    }
+
+    function moveLane(delta) {
+      if (state.phase !== 'stage1') return;
+      const next = Math.max(0, Math.min(2, state.lane + delta));
+      if (next !== state.lane) {
+        state.lane = next;
+        sfx.boop();
+      }
+    }
+
+    function doMash() {
+      if (state.phase !== 'stage3') return;
+      state.mashCount++;
+      state.cakeEaten = Math.min(100, state.cakeEaten + 4.5);
+      state.shake = Math.max(state.shake, 4.5);
+      sfx.chomp(state.cakeEaten / 100);
+      addBurst(W * 0.62, H * 0.72, 4);
+      if (state.cakeEaten >= 100) {
+        state.endingType = 'mastermind';
+        showEnding();
+      }
+    }
+
+    function showEnding() {
+      state.phase = 'ending';
+      bannerEl.classList.add('hidden');
+      overlayEl.classList.remove('hidden');
+      setControls([]);
+
+      let emoji = '😇🕯️';
+      let title = 'The Innocent Angel';
+      let body = 'Your owner spotted you stretching! You sat down super fast with one birthday candle balanced on your nose.';
+
+      if (state.endingType === 'mastermind') {
+        emoji = '';
+        title = 'HAPPY BIRTHDAY!';
+        body = `To Sophie!`;
+        sfx.happyBirthday();
+      } else if (state.cakeEaten >= 35) {
+        emoji = '👅🍰';
+        title = 'Frosting Gremlin!';
+        body = `Your owner caught you right at the end, but you still inhaled ${Math.round(state.cakeEaten)}% of the cake. Totally worth it.`;
+      }
+
+      cardEl.innerHTML = `
+        <div class="text-5xl mb-2">${emoji}</div>
+        <h2 class="text-2xl sm:text-3xl font-bold text-[#4a3525] mb-2">${title}</h2>
+        <p class="text-sm sm:text-base text-[#6b4f3a] mb-5">${body}</p>
+        <button id="retry-btn" class="bouncy-btn bg-[#ff6b8b] text-white text-lg font-bold px-8 py-3 w-full" type="button">PLAY AGAIN! 🐾</button>
+      `;
+      document.getElementById('retry-btn').addEventListener('click', () => {
+        sfx.stopSong();
+        openStage1Briefing();
+      });
+    }
+
+    document.getElementById('start-btn').addEventListener('click', startIntro);
+
+    // Keyboard & Swipe Support
+    window.addEventListener('keydown', (e) => {
+      if (state.phase === 'stage1') {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') moveLane(-1);
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') moveLane(1);
+      } else if (state.phase === 'stage2') {
+        if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); state.holdingStretch = true; }
+      } else if (state.phase === 'stage3') {
+        if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); doMash(); }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp') state.holdingStretch = false;
+    });
+
+    let touchX = null;
+    canvas.addEventListener('pointerdown', (e) => {
+      touchX = e.clientX;
+      if (state.phase === 'stage3') doMash();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (touchX === null || state.phase !== 'stage1') return;
+      const dx = e.clientX - touchX;
+      if (Math.abs(dx) > 34) {
+        moveLane(dx > 0 ? 1 : -1);
+        touchX = e.clientX;
+      }
+    });
+    canvas.addEventListener('pointerup', () => { touchX = null; });
+
+    // ---------- Derpy Cartoon Boxer Drawing ----------
+    function drawBoxer(x, y, scale = 1, pose = 'run', opts = {}) {
+      const { wiggle = 0, frosting = 0, reachPaw = 0, headTilt = 0, partyHat = false } = opts;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      const wob = Math.sin(state.t * (pose === 'run' ? 14 : 24)) * wiggle;
+      ctx.rotate(wob);
+
+      // Soft round shadow
+      ctx.fillStyle = 'rgba(74, 53, 37, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 36, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Wiggling nubby Boxer tail!
+      const tailWag = Math.sin(state.t * 22) * 8;
+      ctx.fillStyle = '#cf8544';
+      ctx.beginPath();
+      ctx.ellipse(-26 + tailWag * 0.25, pose === 'stretch' ? -8 : -24, 7, 10, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Chunky round body (fawn Boxer)
+      ctx.fillStyle = '#cf8544';
+      if (pose === 'stretch') {
+        ctx.beginPath();
+        ctx.ellipse(0, -34, 24, 42, 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.ellipse(0, -14, 31, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // White chest blaze
+      ctx.fillStyle = '#fffaf2';
+      ctx.beginPath();
+      ctx.ellipse(pose === 'stretch' ? 11 : 12, pose === 'stretch' ? -42 : -14, 13, 16, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Reaching Paw (short stubby arm gripping the hanging tablecloth edge)
+      if (pose === 'stretch' && reachPaw > 0) {
+        const pawSwipe = Math.sin(state.t * 18) * (state.holdingStretch ? 6 : 0);
+        const pawPull = state.holdingStretch ? Math.cos(state.t * 18) * 5 : 0;
+        const px = 18 + reachPaw * 14 + pawSwipe + pawPull;
+        const py = -72 - reachPaw * 14;
+        ctx.strokeStyle = '#4a3525';
+        ctx.lineWidth = 17;
+        ctx.beginPath();
+        ctx.moveTo(14, -56);
+        ctx.quadraticCurveTo(20 + reachPaw * 8, -72, px, py);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#cf8544';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(14, -56);
+        ctx.quadraticCurveTo(20 + reachPaw * 8, -72, px, py);
+        ctx.stroke();
+
+        // Big white mitten paw gripping the cloth
+        ctx.fillStyle = '#fffaf2';
+        ctx.strokeStyle = '#4a3525';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(px, py, 12, 9.5, 0.2 + pawSwipe * 0.02, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Little white paws on floor
+      ctx.fillStyle = '#fffaf2';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 3.5;
+      const bounce = pose === 'run' ? Math.sin(state.t * 16) * 5 : 0;
+      ctx.beginPath();
+      ctx.ellipse(-14, 6 + bounce, 9, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(15, 6 - bounce, 9, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Proper Boxy-Round Boxer Head
+      ctx.save();
+      const hx = pose === 'stretch' ? 12 : 20;
+      const hy = pose === 'stretch' ? -84 : -38;
+      ctx.translate(hx, hy);
+      ctx.rotate(headTilt);
+
+      // Head dome
+      ctx.fillStyle = '#cf8544';
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // White stripe between eyes
+      ctx.fillStyle = '#fffaf2';
+      ctx.beginPath();
+      ctx.ellipse(3, -4, 6, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Floppy Boxer Ears (high-set triangles rounded off)
+      ctx.fillStyle = '#8b4d23';
+      ctx.beginPath();
+      ctx.ellipse(-19, -8, 9, 17, 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(19, -10, 8, 15, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Festive birthday party hat (Stage 3 & celebration!)
+      if (partyHat) {
+        ctx.save();
+        ctx.translate(-2, -22);
+        ctx.rotate(-0.14);
+
+        // Hat cone body
+        ctx.fillStyle = '#ff6b8b';
+        ctx.strokeStyle = '#4a3525';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-16, 4);
+        ctx.lineTo(0, -34);
+        ctx.lineTo(16, 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Diagonal festive stripes clipped inside the cone
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(-18, -10, 36, 6);
+        ctx.fillStyle = '#8be9fd';
+        ctx.fillRect(-18, -22, 36, 6);
+        ctx.restore();
+
+        // Redraw crisp cone outline
+        ctx.beginPath();
+        ctx.moveTo(-16, 4);
+        ctx.lineTo(0, -34);
+        ctx.lineTo(16, 4);
+        ctx.closePath();
+        ctx.stroke();
+
+        // Scalloped yellow bottom rim
+        ctx.fillStyle = '#ffd166';
+        for (let b = -12; b <= 12; b += 6) {
+          ctx.beginPath();
+          ctx.arc(b, 4, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Fluffy pom-pom on top
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.arc(0, -36, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-2, -38, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // Classic pushed-in BLACK BOXER MASK & Droopy Jowls
+      ctx.fillStyle = '#36261d';
+      ctx.beginPath();
+      ctx.ellipse(5, 8, 17, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Left & right droopy cheeks (jowls)
+      ctx.beginPath();
+      ctx.arc(-5, 13, 9, 0, Math.PI * 2);
+      ctx.arc(15, 13, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Big silly pink tongue hanging out!
+      const tongueWag = Math.sin(state.t * 14) * 3;
+      ctx.fillStyle = '#ff6b8b';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(11 + tongueWag * 0.4, 21, 6, 10, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Big googly derpy eyes
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(-6, -6, 8, 0, Math.PI * 2);
+      ctx.arc(12, -6, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Slightly cross-eyed pupils for maximum derp
+      ctx.fillStyle = '#2b1e16';
+      ctx.beginPath();
+      ctx.arc(-4, -5, 3.8, 0, Math.PI * 2);
+      ctx.arc(10, -5, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny black button nose
+      ctx.fillStyle = '#1b120d';
+      ctx.beginPath();
+      ctx.ellipse(5, 3, 7, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle aesthetic drool in Stage 2 that grows as the cake gets closer
+      if (state.phase === 'stage2' && state.drool > 12) {
+        const amt = Math.min(1, (state.drool - 12) / 88);
+        const dripWave = Math.sin(state.t * 7) * 2;
+        const strandLen = 6 + amt * 16;
+
+        // Single thin glossy drool strand hanging from the right jowl
+        ctx.strokeStyle = '#8be9fd';
+        ctx.lineWidth = 2.5 + amt * 1.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(16, 17);
+        ctx.quadraticCurveTo(18, 17 + strandLen * 0.55, 17 + dripWave * 0.3, 17 + strandLen);
+        ctx.stroke();
+
+        // Small teardrop tip
+        ctx.fillStyle = '#8be9fd';
+        ctx.strokeStyle = '#4a3525';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(17 + dripWave * 0.3, 18 + strandLen, 1.8 + amt * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Modest drool bubble on right jowl growing with cake closeness
+        ctx.fillStyle = 'rgba(139, 233, 253, 0.9)';
+        ctx.strokeStyle = '#4a3525';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(21, 16, 2.2 + amt * 5.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (amt > 0.25) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(19.5, 14, 1 + amt * 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawBoxerBack(x, y, scale = 1, wiggle = 0) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      const phase = state.t * 16;
+      const bounce = Math.abs(Math.sin(phase)) * -6;
+      const wob = Math.sin(phase * 0.85) * wiggle;
+      ctx.translate(0, bounce);
+      ctx.rotate(wob);
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(74, 53, 37, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(0, 14 - bounce, 34, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Front paws peeking out left/right mid-stride
+      const frontL = Math.sin(phase) * 7;
+      const frontR = Math.sin(phase + Math.PI) * 7;
+      ctx.fillStyle = '#fffaf2';
+      ctx.beginPath();
+      ctx.ellipse(-28, -6 + frontL, 9, 7, -0.25, 0, Math.PI * 2);
+      ctx.ellipse(28, -6 + frontR, 9, 7, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Chunky fawn Boxer torso seen from behind
+      ctx.fillStyle = '#cf8544';
+      ctx.beginPath();
+      ctx.ellipse(0, -18, 29, 27, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cute white neck tuft peeking behind shoulders
+      ctx.fillStyle = '#fffaf2';
+      ctx.beginPath();
+      ctx.ellipse(0, -40, 18, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Back kicking paws
+      const backL = Math.sin(phase + Math.PI) * 9;
+      const backR = Math.sin(phase) * 9;
+      ctx.fillStyle = '#fffaf2';
+      ctx.beginPath();
+      ctx.ellipse(-15, 7 + backL, 10, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(15, 7 + backR, 10, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Round Boxer head seen from behind
+      ctx.fillStyle = '#cf8544';
+      ctx.beginPath();
+      ctx.arc(0, -52, 23, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Floppy brown ears bobbing on each side
+      const earFlap = Math.sin(phase) * 0.16;
+      ctx.fillStyle = '#8b4d23';
+      ctx.save();
+      ctx.translate(-19, -56);
+      ctx.rotate(0.45 + earFlap);
+      ctx.beginPath();
+      ctx.ellipse(-3, 8, 8, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(19, -56);
+      ctx.rotate(-0.45 - earFlap);
+      ctx.beginPath();
+      ctx.ellipse(3, 8, 8, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Wiggling nubby Boxer tail dead-center on the rump!
+      const tailWag = Math.sin(state.t * 24) * 0.45;
+      ctx.save();
+      ctx.translate(0, -10);
+      ctx.rotate(tailWag);
+      ctx.fillStyle = '#8b4d23';
+      ctx.beginPath();
+      ctx.ellipse(0, -5, 6.5, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawDogBed(x, y, scale = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      // Floor shadow
+      ctx.fillStyle = 'rgba(74, 53, 37, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(0, 18, 88, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4.5;
+
+      // Outer plush bolster rim
+      ctx.fillStyle = '#ff9ebb';
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 82, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner cozy cream pillow
+      ctx.fillStyle = '#fff2db';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 62, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Stitched tuft lines
+      ctx.strokeStyle = 'rgba(74, 53, 37, 0.25)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-24, 1);
+      ctx.lineTo(-10, 5);
+      ctx.moveTo(24, 1);
+      ctx.lineTo(10, 5);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawBoxerSleeping(x, y, scale = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      const breathe = 1 + Math.sin(state.t * 2.4) * 0.04;
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Curled-up fawn body
+      ctx.save();
+      ctx.scale(1, breathe);
+      ctx.fillStyle = '#cf8544';
+      ctx.beginPath();
+      ctx.ellipse(-6, -4, 38, 24, -0.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Little resting nubby tail
+      ctx.fillStyle = '#8b4d23';
+      ctx.beginPath();
+      ctx.ellipse(-42, -8, 7, 9, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Tucked white paw under chin
+      ctx.fillStyle = '#fffaf2';
+      ctx.beginPath();
+      ctx.ellipse(22, 6, 12, 7.5, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sleepy head resting near the right side
+      ctx.save();
+      ctx.translate(22, -10 + Math.sin(state.t * 2.4) * 1.4);
+
+      ctx.fillStyle = '#cf8544';
+      ctx.beginPath();
+      ctx.arc(0, 0, 23, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // White stripe
+      ctx.fillStyle = '#fffaf2';
+      ctx.beginPath();
+      ctx.ellipse(4, -5, 5, 10, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Droopy ear
+      ctx.fillStyle = '#8b4d23';
+      ctx.beginPath();
+      ctx.ellipse(-15, 2, 8, 16, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Black mask
+      ctx.fillStyle = '#36261d';
+      ctx.beginPath();
+      ctx.ellipse(7, 8, 14, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny button nose
+      ctx.fillStyle = '#1b120d';
+      ctx.beginPath();
+      ctx.ellipse(10, 4, 6, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Closed peaceful eyes
+      ctx.strokeStyle = '#2b1e16';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(-4, -3, 5.5, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(11, -3, 5.5, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+
+      // Tiny peeking sleepy tongue tip
+      ctx.fillStyle = '#ff6b8b';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(12, 16, 4.5, 5, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawCake(x, y, eatenPct = 0, scale = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      // Plate
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 46, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const s = Math.max(0.18, 1 - eatenPct / 115);
+      ctx.scale(s, s);
+
+      // Round sponge
+      ctx.fillStyle = '#ffe0a3';
+      ctx.beginPath();
+      ctx.roundRect(-34, -30, 68, 34, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pink scalloped frosting
+      ctx.fillStyle = '#ff8fab';
+      ctx.beginPath();
+      ctx.roundRect(-36, -38, 72, 20, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Sprinkles
+      const spr = ['#ffd166', '#6bcb77', '#8be9fd', '#ffffff'];
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = spr[i % spr.length];
+        ctx.beginPath();
+        ctx.arc(-22 + i * 9, -29 + (i % 2) * 3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Candle
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.roundRect(-4, -58, 8, 22, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Flame
+      ctx.fillStyle = '#ff6b6b';
+      ctx.beginPath();
+      ctx.ellipse(0, -64 + Math.sin(state.t * 14) * 1.5, 5, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawRubberDuck(x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 3.2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Soft ground shadow
+      ctx.fillStyle = 'rgba(74, 53, 37, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 27, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tail puff
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.moveTo(-18, -16);
+      ctx.quadraticCurveTo(-30, -28, -21, -29);
+      ctx.quadraticCurveTo(-15, -24, -10, -22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Plump body
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.ellipse(0, -14, 25, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Warm belly shading arc
+      ctx.fillStyle = '#f4b43a';
+      ctx.beginPath();
+      ctx.ellipse(-1, -8, 19, 8.5, 0, 0, Math.PI);
+      ctx.fill();
+
+      // Cute wing
+      ctx.fillStyle = '#ffe58f';
+      ctx.beginPath();
+      ctx.ellipse(-5, -14, 11, 7.5, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Head
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(11, -33, 13.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glossy rubber highlight on head
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(9, -35, 9, Math.PI * 1.15, Math.PI * 1.65);
+      ctx.stroke();
+
+      // Bright orange bill
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 2.8;
+      ctx.fillStyle = '#ff8c42';
+      ctx.beginPath();
+      ctx.ellipse(25, -31, 9, 5.2, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(19, -30.5);
+      ctx.lineTo(31, -30);
+      ctx.stroke();
+
+      // Rosy cheek
+      ctx.fillStyle = 'rgba(255, 107, 139, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(15, -28, 4.2, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Expressive eye + sparkle
+      ctx.fillStyle = '#2b1e16';
+      ctx.beginPath();
+      ctx.arc(14, -36, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(13, -37.2, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawGiftBag(x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 3.2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Soft ground shadow
+      ctx.fillStyle = 'rgba(74, 53, 37, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 27, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crinkly tissue paper puffs poking out top
+      ctx.fillStyle = '#ff9ebb';
+      ctx.beginPath();
+      ctx.moveTo(-14, -38);
+      ctx.lineTo(-19, -54);
+      ctx.lineTo(-6, -45);
+      ctx.lineTo(1, -56);
+      ctx.lineTo(9, -45);
+      ctx.lineTo(18, -53);
+      ctx.lineTo(14, -38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fffaf2';
+      ctx.beginPath();
+      ctx.moveTo(-9, -38);
+      ctx.lineTo(-11, -50);
+      ctx.lineTo(-1, -43);
+      ctx.lineTo(6, -51);
+      ctx.lineTo(10, -38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Rope handles
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.arc(0, -38, 11, Math.PI, 0);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, -38, 11, Math.PI, 0);
+      ctx.stroke();
+
+      // Trapezoidal bag body
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 3.2;
+      ctx.fillStyle = '#8be9fd';
+      ctx.beginPath();
+      ctx.moveTo(-21, -38);
+      ctx.lineTo(21, -38);
+      ctx.lineTo(24, 1);
+      ctx.lineTo(-24, 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Side crinkle fold panel for 3D depth
+      ctx.fillStyle = '#5ecce6';
+      ctx.beginPath();
+      ctx.moveTo(12, -38);
+      ctx.lineTo(21, -38);
+      ctx.lineTo(24, 1);
+      ctx.lineTo(15, 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Playful vertical polka dots / stripes
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      [-12, -2, 6].forEach((cx) => {
+        ctx.beginPath();
+        ctx.arc(cx, -24, 3.2, 0, Math.PI * 2);
+        ctx.arc(cx + 2, -10, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Folded top cuff rim
+      ctx.fillStyle = '#a8f0ff';
+      ctx.fillRect(-21, -38, 42, 8);
+      ctx.strokeRect(-21, -38, 42, 8);
+
+      // Cute bow on front + tiny yellow gift tag
+      ctx.fillStyle = '#ff6b8b';
+      ctx.beginPath();
+      ctx.ellipse(-7, -33, 6.5, 4, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(7, -33, 6.5, 4, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -33, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.roundRect(10, -31, 10, 12, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawMotocrossBike(x, y, s, laneSpan) {
+      ctx.save();
+      ctx.translate(x, y);
+      // Scale horizontally to clearly span the 2 blocked lanes while staying chunky and cartoonish
+      const sx = Math.max(s * 0.9, (laneSpan * 0.96) / 86);
+      const sy = s * 0.98;
+      ctx.scale(sx, sy);
+
+      const vib = Math.sin(state.t * 36) * 0.7;
+      ctx.translate(0, vib);
+
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 3.2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Wide ground shadow spanning both wheels
+      ctx.fillStyle = 'rgba(74, 53, 37, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 62, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Little puff of cartoon exhaust smoke behind left rear pipe
+      const puff = (state.t * 2.2) % 1;
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 250, 242, ${(1 - puff) * 0.8})`;
+      ctx.beginPath();
+      ctx.arc(-58 - puff * 18, -30 - puff * 12, 5 + puff * 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Helper for chunky knobby dirt-bike wheel
+      const drawWheel = (wx, wy) => {
+        ctx.save();
+        ctx.translate(wx, wy);
+        // Knobby outer treads
+        ctx.fillStyle = '#2b1e16';
+        for (let a = 0; a < 10; a++) {
+          const ang = (a / 10) * Math.PI * 2;
+          ctx.save();
+          ctx.rotate(ang);
+          ctx.fillRect(-3.5, -21, 7, 5);
+          ctx.restore();
+        }
+        // Tire
+        ctx.fillStyle = '#3d2c23';
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Silver rim
+        ctx.fillStyle = '#dee2e6';
+        ctx.beginPath();
+        ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Spokes
+        ctx.strokeStyle = '#6c757d';
+        ctx.lineWidth = 1.6;
+        for (let k = 0; k < 4; k++) {
+          const ang = (k / 4) * Math.PI;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * -10, Math.sin(ang) * -10);
+          ctx.lineTo(Math.cos(ang) * 10, Math.sin(ang) * 10);
+          ctx.stroke();
+        }
+        // Hub
+        ctx.strokeStyle = '#4a3525';
+        ctx.lineWidth = 2;
+        ctx.fillStyle = '#4a3525';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+
+      // Rear wheel (left) & front wheel (right)
+      drawWheel(-38, -14);
+      drawWheel(38, -14);
+
+      // Kickstand
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-4, -12);
+      ctx.lineTo(-10, 4);
+      ctx.stroke();
+
+      // Rear swingarm & chain bar
+      ctx.strokeStyle = '#adb5bd';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(-38, -14);
+      ctx.lineTo(-8, -18);
+      ctx.stroke();
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(-38, -14);
+      ctx.lineTo(-8, -18);
+      ctx.stroke();
+
+      // Exhaust pipe & muffler canister
+      ctx.fillStyle = '#ced4da';
+      ctx.beginPath();
+      ctx.roundRect(-52, -33, 28, 9, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Engine block
+      ctx.fillStyle = '#868e96';
+      ctx.beginPath();
+      ctx.roundRect(-14, -27, 26, 19, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(-2, -17, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Front suspension fork
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(38, -14);
+      ctx.lineTo(24, -50);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(38, -14);
+      ctx.lineTo(24, -50);
+      ctx.stroke();
+
+      // Rear fender (racing red)
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 3;
+      ctx.fillStyle = '#ff595e';
+      ctx.beginPath();
+      ctx.moveTo(-54, -36);
+      ctx.quadraticCurveTo(-30, -45, -14, -35);
+      ctx.lineTo(-16, -29);
+      ctx.quadraticCurveTo(-32, -35, -52, -31);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // High-swept front motocross fender
+      ctx.fillStyle = '#ff595e';
+      ctx.beginPath();
+      ctx.moveTo(22, -38);
+      ctx.quadraticCurveTo(42, -46, 56, -34);
+      ctx.quadraticCurveTo(40, -37, 20, -32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Fuel tank & racing shroud
+      ctx.fillStyle = '#ff595e';
+      ctx.beginPath();
+      ctx.moveTo(-2, -35);
+      ctx.quadraticCurveTo(10, -51, 24, -44);
+      ctx.lineTo(20, -28);
+      ctx.lineTo(0, -26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Racing yellow stripe
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.moveTo(4, -36);
+      ctx.lineTo(21, -41);
+      ctx.lineTo(18, -33);
+      ctx.lineTo(3, -31);
+      ctx.closePath();
+      ctx.fill();
+
+      // Curved dirt bike seat
+      ctx.fillStyle = '#36261d';
+      ctx.beginPath();
+      ctx.moveTo(-36, -37);
+      ctx.quadraticCurveTo(-14, -31, 6, -42);
+      ctx.lineTo(6, -34);
+      ctx.lineTo(-34, -31);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Handlebars & grips
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(24, -50);
+      ctx.lineTo(16, -60);
+      ctx.lineTo(28, -59);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.roundRect(14, -63, 12, 5, 2.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Front oval racing number plate
+      ctx.fillStyle = '#fffaf2';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(29, -47, 8, 9, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#4a3525';
+      ctx.font = '700 10px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('7', 29, -46.5);
+      ctx.textBaseline = 'alphabetic';
+
+      ctx.restore();
+    }
+
+    // ---------- Update Loop ----------
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      state.t += dt;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    function update(dt) {
+      if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 20);
+      music.update(dt, state.phase);
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 460 * dt;
+        p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        const pop = state.popups[i];
+        pop.y -= 42 * dt;
+        pop.life -= dt;
+        if (pop.life <= 0) state.popups.splice(i, 1);
+      }
+
+      if (state.phase === 'intro') updateIntro(dt);
+      else if (state.phase === 'stage1') updateStage1(dt);
+      else if (state.phase === 'stage2') updateStage2(dt);
+      else if (state.phase === 'stage3') updateStage3(dt);
+    }
+
+    function updateIntro(dt) {
+      state.introTimer += dt;
+      if (state.introTimer < 1.7) {
+        bannerEl.textContent = 'Zzz... dreaming of snacks...';
+        state.introSnoreTimer -= dt;
+        if (state.introSnoreTimer <= 0) {
+          sfx.snore();
+          state.introSnoreTimer = 1.15;
+        }
+      } else if (state.introTimer < 3.1) {
+        bannerEl.textContent = '*sniff sniff* ...what is that smell?!';
+      } else if (state.introTimer < 4.7) {
+        if (!state.introAwokePlayed) {
+          state.introAwokePlayed = true;
+          sfx.sniff();
+          state.shake = 6;
+          addPopup('SNIFF! CAKE!!', W * 0.5, H * 0.44, '#ff6b8b');
+          addBurst(W * 0.5, H * 0.56, 12);
+        }
+        bannerEl.textContent = 'SOMETHING DELICIOUS!!';
+      } else {
+        openStage1Briefing();
+      }
+    }
+
+    function updateStage1(dt) {
+      state.laneX += (state.lane - state.laneX) * Math.min(1, dt * 14);
+      state.dist += dt * 16;
+
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        // Very rare double-lane hazard: a motocross bike blocking 2 adjacent lanes!
+        if (Math.random() < 0.08) {
+          const leftLane = Math.random() < 0.5 ? 0 : 1;
+          state.obstacles.push({
+            kind: 'bike',
+            lane: leftLane,
+            lanes: [leftLane, leftLane + 1],
+            z: 1.0,
+            hit: false
+          });
+        } else {
+          const lane = Math.floor(Math.random() * 3);
+          const kind = Math.random() < 0.55 ? 'duck' : 'bag';
+          state.obstacles.push({ kind, lane, z: 1.0, hit: false });
+        }
+        state.spawnTimer = 0.72 + Math.random() * 0.42;
+      }
+
+      for (let i = state.obstacles.length - 1; i >= 0; i--) {
+        const ob = state.obstacles[i];
+        ob.z -= dt * 0.52;
+        const hitLane = ob.lanes ? ob.lanes.includes(state.lane) : ob.lane === state.lane;
+        if (!ob.hit && ob.z < 0.16 && ob.z > 0.02 && hitLane) {
+          ob.hit = true;
+          state.noise = 100;
+          state.totalNoise += 100;
+          state.shake = 12;
+          if (ob.kind === 'duck') sfx.squeak();
+          else if (ob.kind === 'bike') sfx.bike();
+          else sfx.crinkle();
+          meterFill.style.width = '100%';
+          meterFill.style.backgroundColor = '#ff6b6b';
+          sfx.slam();
+          startStage1Scold('stage1');
+          return;
+        }
+        if (ob.z <= -0.1) state.obstacles.splice(i, 1);
+      }
+
+      meterFill.style.width = state.noise + '%';
+      meterFill.style.backgroundColor = state.noise > 68 ? '#ff6b6b' : '#6bcb77';
+      secondaryFill.style.width = Math.min(100, (state.dist / state.goalDist) * 100) + '%';
+
+      if (state.dist >= state.goalDist) {
+        openStage2Briefing();
+      }
+    }
+
+    function updateStage2(dt) {
+      stepClothChain(dt, state.cakePull, state.cakeFalling);
+
+      if (state.cakeFalling) {
+        if (!state.cakeSplatted) {
+          state.cakeFallVy += 1180 * dt;
+          state.cakeFallX += state.cakeFallVx * dt;
+          state.cakeFallY += state.cakeFallVy * dt;
+          state.cakeAngle += dt * 4.8;
+          const floorY = H * 0.84;
+          if (state.cakeFallY >= floorY) {
+            state.cakeFallY = floorY;
+            state.cakeAngle = 0;
+            state.cakeSplatted = true;
+            state.splatTimer = 0.9;
+            state.shake = 13;
+            sfx.splat();
+            addPopup('SPLAT!!', state.cakeFallX, floorY - 38, '#ff6b8b');
+            addBurst(state.cakeFallX, floorY, 18);
+          }
+        } else {
+          state.splatTimer -= dt;
+          if (state.splatTimer <= 0) {
+            openStage3Briefing();
+          }
+        }
+        return;
+      }
+
+      // If owner entered '!' at all, pause briefly to show '!' then send back to bed
+      if (state.humanState === 'looking') {
+        state.stretch = Math.max(0, state.stretch - dt * 6.0);
+        state.suspicion = 100;
+        meterFill.style.width = '100%';
+        meterFill.style.backgroundColor = '#ff6b6b';
+        state.bustedTimer -= dt;
+        if (state.bustedTimer <= 0) {
+          startStage1Scold('stage2');
+        }
+        return;
+      }
+
+      const isPulling = state.holdingStretch && state.stretch > 0.25;
+
+      const WARN_GRACE = 0.65;
+      state.humanTimer -= dt;
+      if (state.humanState === 'away') {
+        // Randomly enter '?' state to check if the dog is acting suspicious
+        if (state.humanTimer <= 0 || (state.humanTimer < 1.1 && Math.random() < dt * 0.65)) {
+          state.humanState = 'warn';
+          state.humanTimer = 1.35;
+          state.warnGraceTimer = WARN_GRACE;
+        }
+      } else if (state.humanState === 'warn') {
+        // Give the player a short grace window to release before escalating from '?' to '!'
+        if (isPulling) {
+          state.warnGraceTimer -= dt;
+          if (state.warnGraceTimer <= 0) {
+            state.humanState = 'looking';
+            state.suspicion = 100;
+            state.bustedTimer = 0.65;
+            state.holdingStretch = false;
+            state.shake = 10;
+            sfx.slam();
+            addPopup('HEY!!', W * 0.18, H * 0.52, '#ff6b8b');
+            return;
+          }
+        } else {
+          state.warnGraceTimer = Math.min(WARN_GRACE, state.warnGraceTimer + dt * 0.9);
+        }
+        if (state.humanState === 'warn' && state.humanTimer <= 0) {
+          state.humanState = 'away';
+          state.humanTimer = 1.6 + Math.random() * 1.4;
+        }
+      }
+
+      if (state.holdingStretch) {
+        state.stretch = Math.min(1, state.stretch + dt * 3.4);
+        if (state.stretch > 0.55) {
+          state.cakePull = Math.min(100, state.cakePull + dt * 13.5);
+        }
+      } else {
+        state.stretch = Math.max(0, state.stretch - dt * 5.0);
+      }
+
+      // Drool starts at 0 and grows proportionally as the cake gets closer
+      state.drool = state.cakePull;
+
+      // Occasional aesthetic drool droplets once drool builds up
+      if (state.drool > 25) {
+        state.droolDropTimer -= dt;
+        if (state.droolDropTimer <= 0) {
+          const amt = state.drool / 100;
+          const dogX = W * 0.32 - (state.cakePull / 100) * (W * 0.07);
+          const mouthX = dogX + 19 + (Math.random() - 0.5) * 10;
+          const mouthY = H * 0.88 - (state.stretch > 0.2 ? 78 : 24);
+          state.particles.push({
+            x: mouthX,
+            y: mouthY,
+            vx: (Math.random() - 0.5) * 12,
+            vy: 18 + Math.random() * 20,
+            r: 2 + amt * 2,
+            color: '#8be9fd',
+            life: 0.5 + Math.random() * 0.15
+          });
+          state.droolDropTimer = Math.max(0.38, 1.0 - amt * 0.62);
+        }
+      }
+
+      meterFill.style.width = state.suspicion + '%';
+      meterFill.style.backgroundColor = state.suspicion > 60 ? '#ff6b6b' : '#ffd166';
+      secondaryFill.style.width = state.cakePull + '%';
+
+      if (state.cakePull >= 100) {
+        const tableLeftX = W * 0.44;
+        const startX = Math.min(tableLeftX + 12, W * 0.86 - (state.cakePull / 100) * (W * 0.34));
+        state.cakeFalling = true;
+        state.cakeFallX = startX;
+        state.cakeFallY = H * 0.62;
+        state.cakeFallVx = -130;
+        state.cakeFallVy = -140;
+        state.holdingStretch = false;
+      }
+    }
+
+    function updateStage3(dt) {
+      meterFill.style.width = state.cakeEaten + '%';
+      meterFill.style.backgroundColor = '#ff6b8b';
+    }
+
+    // ---------- Render Scenes ----------
+    function render() {
+      ctx.save();
+      if (state.shake > 0) {
+        ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+      }
+
+      if (state.phase === 'title') {
+        renderTitleBg();
+      } else if (state.phase === 'intro') {
+        renderIntroCinematic();
+      } else if (state.phase === 'stage1') {
+        renderHallway();
+      } else if (state.phase === 'scold1') {
+        renderStage1Scold();
+      } else if (state.phase === 'stage2') {
+        renderCounter();
+      } else if (state.phase === 'stage3') {
+        renderGobbleFinale();
+      } else {
+        renderTitleBg();
+      }
+
+      for (const p of state.particles) {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.font = '700 24px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      for (const pop of state.popups) {
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#4a3525';
+        ctx.strokeText(pop.text, pop.x, pop.y);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+      }
+
+      ctx.restore();
+    }
+
+    function renderTitleBg() {
+      ctx.fillStyle = '#fff5e4';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#f7d9b9';
+      ctx.fillRect(0, H * 0.72, W, H * 0.28);
+      drawCake(W * 0.72, H * 0.74, 0, 1.0);
+      drawBoxer(W * 0.34, H * 0.76, 1.25, 'sit', {
+        headTilt: Math.sin(state.t * 3) * 0.1,
+        partyHat: state.phase === 'ending' && state.endingType === 'mastermind'
+      });
+    }
+
+    function renderIntroCinematic() {
+      const t = state.introTimer;
+      // Cozy warm bedroom wall & floor
+      ctx.fillStyle = '#fff1dc';
+      ctx.fillRect(0, 0, W, H);
+
+      // Soft baseboard trim
+      ctx.fillStyle = '#e7c8a4';
+      ctx.fillRect(0, H * 0.65, W, 14);
+      ctx.fillStyle = '#f3d4b1';
+      ctx.fillRect(0, H * 0.67, W, H * 0.33);
+
+      // Framed little night window on the left
+      ctx.fillStyle = '#bde0fe';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(W * 0.1, H * 0.18, 76, 86, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(W * 0.1 + 38, H * 0.18);
+      ctx.lineTo(W * 0.1 + 38, H * 0.18 + 86);
+      ctx.moveTo(W * 0.1, H * 0.18 + 43);
+      ctx.lineTo(W * 0.1 + 76, H * 0.18 + 43);
+      ctx.stroke();
+
+      // Cozy dog bed
+      const bedX = W * 0.44;
+      const bedY = H * 0.74;
+      drawDogBed(bedX, bedY, 1.15);
+
+      // Dog sleeping -> wakes up when delicious smell arrives
+      if (t < 3.1) {
+        drawBoxerSleeping(bedX, bedY - 4, 1.12);
+
+        // Floating Zzz letters while sleeping
+        ctx.save();
+        ctx.font = '700 22px Fredoka, sans-serif';
+        ctx.fillStyle = '#8b5a36';
+        ctx.textAlign = 'center';
+        for (let i = 0; i < 3; i++) {
+          const zCycle = (t * 0.9 + i * 0.34) % 1;
+          const zx = bedX + 46 + zCycle * 30 + Math.sin(t * 3 + i) * 6;
+          const zy = bedY - 44 - zCycle * 68;
+          ctx.globalAlpha = Math.max(0, 1 - zCycle * 0.95);
+          ctx.fillText('Z', zx, zy);
+        }
+        ctx.restore();
+      } else {
+        // Excitedly popped awake in the bed!
+        const hop = Math.abs(Math.sin((t - 3.1) * 10)) * 18;
+        drawBoxer(bedX, bedY - 12 - hop, 1.18, 'sit', {
+          wiggle: 0.11,
+          headTilt: Math.sin(t * 10) * 0.14
+        });
+      }
+
+      // Dreamy delicious scent trail wafting in from the right!
+      if (t >= 1.6) {
+        const progress = Math.min(1, (t - 1.6) / 1.5);
+        const startX = W + 20;
+        const endX = bedX + 34;
+        const tipX = startX + (endX - startX) * progress;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 138, 171, 0.85)';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        for (let s = 0; s < 3; s++) {
+          const yOff = (s - 1) * 26;
+          ctx.globalAlpha = 0.45 + s * 0.18;
+          ctx.beginPath();
+          const steps = 20;
+          for (let k = 0; k <= steps; k++) {
+            const frac = k / steps;
+            const px = startX + (tipX - startX) * frac;
+            const py = H * 0.56 + yOff + Math.sin(frac * 9 - t * 6 + s * 1.4) * 14;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Floating dreamy mini-cake bubble drifting along the scent
+        if (t >= 2.0) {
+          const bAlpha = Math.min(1, (t - 2.0) / 0.5);
+          ctx.save();
+          ctx.globalAlpha = bAlpha;
+          ctx.fillStyle = '#fffdf7';
+          ctx.strokeStyle = '#4a3525';
+          ctx.lineWidth = 3.5;
+          const bx = W * 0.76;
+          const by = H * 0.36 + Math.sin(t * 4) * 6;
+          ctx.beginPath();
+          ctx.arc(bx, by, 42, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          drawCake(bx, by + 18, 0, 0.62);
+          ctx.restore();
+        }
+      }
+    }
+
+    function renderStage1Scold() {
+      // Cozy home hallway-bedroom view: Owner sending the dog back to bed!
+      ctx.fillStyle = '#fff1dc';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#e7c8a4';
+      ctx.fillRect(0, H * 0.65, W, 14);
+      ctx.fillStyle = '#f3d4b1';
+      ctx.fillRect(0, H * 0.67, W, H * 0.33);
+
+      // Rectangular Kitchen doorway behind owner
+      const dx = W * 0.14;
+      const dy = H * 0.65;
+      ctx.fillStyle = '#8b5a36';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4;
+      ctx.fillRect(dx - 46, dy - 160, 92, 160);
+      ctx.strokeRect(dx - 46, dy - 160, 92, 160);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(dx - 36, dy - 150, 72, 150);
+      ctx.strokeRect(dx - 36, dy - 150, 72, 150);
+
+      // Owner pointing firmly toward the dog bed
+      const ox = W * 0.25;
+      const oy = H * 0.64;
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4;
+
+      // Body
+      ctx.fillStyle = '#ff6b8b';
+      ctx.beginPath();
+      ctx.roundRect(-24, -14, 48, 86, 20);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pointing arm toward dog bed
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 16;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(16, 4);
+      ctx.lineTo(66, 26);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffd6a5';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(16, 4);
+      ctx.lineTo(66, 26);
+      ctx.stroke();
+
+      // Head
+      ctx.fillStyle = '#ffd6a5';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, -34, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Hair
+      ctx.fillStyle = '#6c3e1e';
+      ctx.beginPath();
+      ctx.arc(0, -40, 24, Math.PI, 0);
+      ctx.fill();
+      ctx.stroke();
+
+      // Stern eyebrows & eyes
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(2, -41);
+      ctx.lineTo(10, -38);
+      ctx.moveTo(19, -41);
+      ctx.lineTo(12, -38);
+      ctx.stroke();
+      ctx.fillStyle = '#4a3525';
+      ctx.beginPath();
+      ctx.arc(6, -33, 2.8, 0, Math.PI * 2);
+      ctx.arc(15, -33, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      // Little "O" scolding mouth
+      ctx.beginPath();
+      ctx.ellipse(11, -21, 5, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Speech bubble: "No! Stay out of the kitchen!"
+      const bubX = W * 0.52;
+      const bubY = H * 0.30;
+      ctx.save();
+      ctx.fillStyle = '#fffdf7';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(bubX - 134, bubY - 38, 268, 76, 22);
+      ctx.fill();
+      ctx.stroke();
+      // Bubble tail pointing to owner
+      ctx.beginPath();
+      ctx.moveTo(bubX - 70, bubY + 36);
+      ctx.lineTo(ox + 20, oy - 62);
+      ctx.lineTo(bubX - 38, bubY + 36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Hide seam line
+      ctx.fillStyle = '#fffdf7';
+      ctx.fillRect(bubX - 68, bubY + 32, 30, 8);
+
+      ctx.fillStyle = '#4a3525';
+      ctx.font = '700 20px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('"No! Stay out', bubX, bubY - 6);
+      ctx.fillText('of the kitchen!"', bubX, bubY + 20);
+      ctx.restore();
+
+      // Sheepish Boxer sitting back in his bed
+      const bedX = W * 0.72;
+      const bedY = H * 0.78;
+      drawDogBed(bedX, bedY, 1.0);
+      drawBoxer(bedX - 8, bedY - 10, 1.02, 'sit', { headTilt: -0.22 });
+    }
+
+    function renderHallway() {
+      const vpX = W * 0.5, vpY = H * 0.24;
+      ctx.fillStyle = '#fff3d6';
+      ctx.fillRect(0, 0, W, H);
+
+      // Soft rounded carpet runway
+      ctx.fillStyle = '#e6c69c';
+      ctx.beginPath();
+      ctx.moveTo(vpX - 65, vpY);
+      ctx.lineTo(vpX + 65, vpY);
+      ctx.lineTo(W * 1.15, H);
+      ctx.lineTo(-W * 0.15, H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Dashed lane dividers
+      ctx.strokeStyle = 'rgba(74, 53, 37, 0.25)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([12, 12]);
+      [-0.5, 0.5].forEach((t) => {
+        ctx.beginPath();
+        ctx.moveTo(vpX + t * 44, vpY);
+        ctx.lineTo(vpX + t * W * 0.58, H);
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // Rectangular Kitchen Doorway at the end of the hall
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4;
+      // Outer wooden doorframe
+      ctx.fillStyle = '#9c6b45';
+      ctx.fillRect(vpX - 54, vpY - 76, 108, 76);
+      ctx.strokeRect(vpX - 54, vpY - 76, 108, 76);
+      // Inner warm lit rectangular opening
+      ctx.fillStyle = '#ffe599';
+      ctx.fillRect(vpX - 44, vpY - 68, 88, 68);
+      ctx.strokeRect(vpX - 44, vpY - 68, 88, 68);
+      // Slightly open door panel inside on right edge
+      ctx.fillStyle = '#ff9ebb';
+      ctx.fillRect(vpX + 20, vpY - 68, 24, 68);
+      ctx.strokeRect(vpX + 20, vpY - 68, 24, 68);
+      ctx.fillStyle = '#4a3525';
+      ctx.beginPath();
+      ctx.arc(vpX + 27, vpY - 32, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Small wall sign near the doorway: "Kitchen"
+      const signX = vpX + 62;
+      const signY = vpY - 58;
+      ctx.fillStyle = '#fffdf7';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(signX, signY, 74, 28, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#4a3525';
+      ctx.font = '700 14px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Kitchen', signX + 37, signY + 14.5);
+      ctx.textBaseline = 'alphabetic';
+
+      // Obstacles
+      const sorted = [...state.obstacles].sort((a, b) => b.z - a.z);
+      for (const ob of sorted) {
+        const p = 1 - ob.z;
+        const scale = 0.26 + p * 0.95;
+        const laneSpan = 45 + p * 125;
+        const lanePos = ob.lanes ? (ob.lanes[0] + ob.lanes[1]) / 2 : ob.lane;
+        const x = vpX + (lanePos - 1) * laneSpan;
+        const y = vpY + p * (H - vpY - 30);
+        if (ob.kind === 'duck') drawRubberDuck(x, y, scale);
+        else if (ob.kind === 'bike') drawMotocrossBike(x, y, scale, laneSpan);
+        else drawGiftBag(x, y, scale);
+      }
+
+      const dogX = vpX + (state.laneX - 1) * 112;
+      drawBoxerBack(dogX, H - 56, 1.12, 0.08);
+    }
+
+    function renderCounter() {
+      ctx.fillStyle = '#fff5e4';
+      ctx.fillRect(0, 0, W, H);
+
+      // Cozy kitchen floor
+      ctx.fillStyle = '#f2d5b3';
+      ctx.fillRect(0, H * 0.82, W, H * 0.18);
+
+      const tableLeftX = W * 0.44;
+      const tableTopY = H * 0.62;
+
+      // Table legs
+      ctx.fillStyle = '#9c6b45';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.roundRect(tableLeftX + 18, tableTopY + 14, 24, H * 0.24, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Much shorter, cute dining/side table top
+      ctx.fillStyle = '#b07d56';
+      ctx.beginPath();
+      ctx.roundRect(tableLeftX - 8, tableTopY - 8, W * 0.62, 26, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Physics-linked Checkered Tablecloth draped visibly over the front edge
+      const nodes = state.clothNodes.length ? state.clothNodes : (initClothChain(state.cakePull), state.clothNodes);
+      ctx.save();
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 3.5;
+
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const a = nodes[i];
+        const b = nodes[i + 1];
+        const isDraped = a.x < tableLeftX - 2;
+        ctx.fillStyle = i % 2 === 0 ? '#ff9ebb' : '#fffaf2';
+        ctx.beginPath();
+        if (isDraped) {
+          ctx.moveTo(a.x, a.y - 6);
+          ctx.lineTo(b.x, b.y - 6);
+          ctx.lineTo(b.x + 14, b.y + 14);
+          ctx.lineTo(a.x + 14, a.y + 14);
+        } else {
+          ctx.moveTo(a.x, a.y - 6);
+          ctx.lineTo(b.x, b.y - 6);
+          ctx.lineTo(b.x, b.y + 14);
+          ctx.lineTo(a.x, a.y + 14);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Friendly cartoon Owner with hair that physically turns around!
+      const hx = W * 0.14;
+      const hy = H * 0.67;
+      const facingDog = state.humanState === 'looking';
+      ctx.save();
+      ctx.translate(hx, hy);
+      if (!facingDog) ctx.scale(-1, 1);
+
+      // Shirt body
+      ctx.fillStyle = facingDog ? '#ff6b8b' : '#74c0fc';
+      ctx.strokeStyle = '#4a3525';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(-24, -12, 48, 82, 20);
+      ctx.fill();
+      ctx.stroke();
+
+      // Head
+      ctx.fillStyle = '#ffd6a5';
+      ctx.beginPath();
+      ctx.arc(0, -32, 23, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (facingDog) {
+        ctx.fillStyle = '#6c3e1e';
+        ctx.beginPath();
+        ctx.arc(0, -38, 23, Math.PI, 0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#4a3525';
+        ctx.beginPath();
+        ctx.arc(7, -32, 3, 0, Math.PI * 2);
+        ctx.arc(15, -32, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(11, -22, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#6c3e1e';
+        ctx.beginPath();
+        ctx.arc(-2, -32, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-23, -32, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if (state.humanState === 'warn') {
+        ctx.font = '700 42px Fredoka, sans-serif';
+        ctx.fillStyle = '#ff9f1c';
+        ctx.fillText('?', hx, hy - 72);
+      } else if (state.humanState === 'looking') {
+        ctx.font = '700 44px Fredoka, sans-serif';
+        ctx.fillStyle = '#ff6b8b';
+        ctx.fillText('!', hx, hy - 72);
+      }
+
+      // Cake sliding with tablecloth, then falling & splatting!
+      const pullShift = (state.cakePull / 100) * (W * 0.34);
+      const ridingX = W * 0.84 - pullShift;
+      const cakeX = state.cakeFalling ? state.cakeFallX : ridingX;
+      const cakeY = state.cakeFalling ? state.cakeFallY : tableTopY - 4;
+      ctx.save();
+      if (state.cakeSplatted) {
+        ctx.translate(cakeX, cakeY + 8);
+        ctx.scale(1.45, 0.38);
+        drawCake(0, 0, 0, 1.0);
+      } else {
+        ctx.translate(cakeX, cakeY);
+        ctx.rotate(state.cakeFalling ? state.cakeAngle : 0);
+        drawCake(0, 0, 0, 1.0);
+      }
+      ctx.restore();
+
+      const wiggle = state.cakePull > 70 ? 0.08 : 0;
+      const pose = state.stretch > 0.2 ? 'stretch' : 'sit';
+      const dogX = W * 0.32 - (state.cakePull / 100) * (W * 0.07);
+      drawBoxer(dogX, H * 0.88, 1.2, pose, {
+        wiggle,
+        reachPaw: state.stretch
+      });
+    }
+
+    function renderGobbleFinale() {
+      ctx.fillStyle = '#ffe8ef';
+      ctx.fillRect(0, 0, W, H);
+
+      // Cozy round kitchen floor
+      ctx.fillStyle = '#e6c69c';
+      ctx.fillRect(0, H * 0.72, W, H * 0.28);
+
+      // Cake & Derpy Boxer gobbling it up (no pink frosting ball!)
+      drawCake(W * 0.64, H * 0.76, state.cakeEaten, 1.35);
+      drawBoxer(W * 0.38, H * 0.8, 1.4, 'sit', {
+        wiggle: 0.1,
+        partyHat: true
+      });
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
